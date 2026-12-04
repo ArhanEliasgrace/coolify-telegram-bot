@@ -102,38 +102,22 @@ func (c *Client) GetProjectByUUID(uuid string) (*Project, error) {
 	return &project, nil
 }
 
+func (c *Client) ListProjectEnvironments(uuid string) ([]Environment, error) {
+	return requestJSON[[]Environment](c, "GET", fmt.Sprintf("/api/v1/projects/%s/environments", uuid), "project not found")
+}
+
 // Applications
 
 func (c *Client) ListApplications() ([]Application, error) {
-	if cached, found := c.cache.Get("applications"); found {
-		return cached.([]Application), nil
-	}
-	apps, err := requestJSON[[]Application](c, "GET", "/api/v1/applications", "")
-	if err != nil {
-		return nil, err
-	}
-	c.cache.Set("applications", apps)
-	return apps, nil
+	return requestJSON[[]Application](c, "GET", "/api/v1/applications", "")
 }
 
 func (c *Client) GetApplicationByUUID(uuid string) (*ApplicationDetail, error) {
-	cacheKey := fmt.Sprintf("app_%s", uuid)
-	if cached, found := c.cache.Get(cacheKey); found {
-		app := cached.(ApplicationDetail)
-		return &app, nil
-	}
 	app, err := requestJSON[ApplicationDetail](c, "GET", fmt.Sprintf("/api/v1/applications/%s", uuid), "application not found")
 	if err != nil {
 		return nil, err
 	}
-	c.cache.Set(cacheKey, app)
 	return &app, nil
-}
-
-func (c *Client) clearAppCache(uuid string) {
-	c.cache.Delete(fmt.Sprintf("app_%s", uuid))
-	c.cache.Delete(fmt.Sprintf("app_envs_%s", uuid))
-	c.cache.Delete("applications")
 }
 
 func (c *Client) DeleteApplicationByUUID(uuid string) error {
@@ -150,7 +134,6 @@ func (c *Client) DeleteApplicationByUUID(uuid string) error {
 		return fmt.Errorf("unexpected response: %s", resp.Status)
 	}
 
-	c.clearAppCache(uuid)
 	return nil
 }
 
@@ -163,16 +146,7 @@ func (c *Client) GetApplicationLogsByUUID(uuid string) (string, error) {
 }
 
 func (c *Client) GetApplicationEnvsByUUID(uuid string) ([]EnvironmentVariable, error) {
-	cacheKey := fmt.Sprintf("app_envs_%s", uuid)
-	if cached, found := c.cache.Get(cacheKey); found {
-		return cached.([]EnvironmentVariable), nil
-	}
-	envs, err := requestJSON[[]EnvironmentVariable](c, "GET", fmt.Sprintf("/api/v1/applications/%s/envs", uuid), "application environment variables not found")
-	if err != nil {
-		return nil, err
-	}
-	c.cache.Set(cacheKey, envs)
-	return envs, nil
+	return requestJSON[[]EnvironmentVariable](c, "GET", fmt.Sprintf("/api/v1/applications/%s/envs", uuid), "application environment variables not found")
 }
 
 func (c *Client) StartApplicationDeployment(uuid string, force, instantDeploy bool) (*StartDeploymentResponse, error) {
@@ -192,7 +166,6 @@ func (c *Client) StartApplicationDeployment(uuid string, force, instantDeploy bo
 	if err != nil {
 		return nil, err
 	}
-	c.clearAppCache(uuid)
 	return &deployment, nil
 }
 
@@ -201,7 +174,6 @@ func (c *Client) StopApplicationByUUID(uuid string) (*StopApplicationResponse, e
 	if err != nil {
 		return nil, err
 	}
-	c.clearAppCache(uuid)
 	return &stopResponse, nil
 }
 
@@ -210,7 +182,6 @@ func (c *Client) RestartApplicationByUUID(uuid string) (*StartDeploymentResponse
 	if err != nil {
 		return nil, err
 	}
-	c.clearAppCache(uuid)
 	return &deployment, nil
 }
 
@@ -227,15 +198,7 @@ func (c *Client) ListServers() ([]Server, error) {
 }
 
 func (c *Client) ListDeployments() ([]Deployment, error) {
-	if cached, found := c.cache.Get("deployments"); found {
-		return cached.([]Deployment), nil
-	}
-	deployments, err := requestJSON[[]Deployment](c, "GET", "/api/v1/deployments", "")
-	if err != nil {
-		return nil, err
-	}
-	c.cache.Set("deployments", deployments)
-	return deployments, nil
+	return requestJSON[[]Deployment](c, "GET", "/api/v1/deployments", "")
 }
 
 // Server extensions

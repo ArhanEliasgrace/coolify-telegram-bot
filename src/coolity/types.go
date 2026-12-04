@@ -1,16 +1,18 @@
 package coolify
 
 type Application struct {
-	ID          int64  `json:"id"`
-	UUID        string `json:"uuid"`
-	Name        string `json:"name"`
-	FQDN        string `json:"fqdn"`
-	Status      string `json:"status"`
-	ProjectUUID string `json:"project_uuid"`
+	ID            int64  `json:"id"`
+	EnvironmentID int64  `json:"environment_id"`
+	UUID          string `json:"uuid"`
+	Name          string `json:"name"`
+	FQDN          string `json:"fqdn"`
+	Status        string `json:"status"`
+	ProjectUUID   string `json:"project_uuid"`
 }
 
 type ApplicationDetail struct {
 	ID                      int64  `json:"id"`
+	EnvironmentID           int64  `json:"environment_id"`
 	UUID                    string `json:"uuid"`
 	Name                    string `json:"name"`
 	FQDN                    string `json:"fqdn"`

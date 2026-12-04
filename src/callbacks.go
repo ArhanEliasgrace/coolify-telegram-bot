@@ -122,10 +122,14 @@ func projectSelectHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 		fmt.Sscanf(parts[1], "%d", &page)
 	}
 
-	project, _ := config.Coolify.GetProjectByUUID(projectUUID)
-	projectName := "Project"
-	if project != nil {
-		projectName = project.Name
+	project, err := config.Coolify.GetProjectByUUID(projectUUID)
+	if err != nil {
+		return editCallback(c, cb, "Failed to fetch project: "+err.Error(), &td.EditMessageTextOpts{ReplyMarkup: makeBackButton("list_projects:projects")})
+	}
+
+	environments, err := config.Coolify.ListProjectEnvironments(projectUUID)
+	if err != nil {
+		return editCallback(c, cb, "Failed to fetch project environments: "+err.Error(), &td.EditMessageTextOpts{ReplyMarkup: makeBackButton("list_projects:projects")})
 	}
 
 	apps, err := config.Coolify.ListApplications()
@@ -134,14 +138,9 @@ func projectSelectHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 		return nil
 	}
 
-	var projectApps []coolify.Application
-	for _, app := range apps {
-		if projectUUID == "" || app.ProjectUUID == "" || app.ProjectUUID == projectUUID {
-			projectApps = append(projectApps, app)
-		}
-	}
+	projectApps := applicationsInProject(apps, projectUUID, environments)
 	if len(projectApps) == 0 {
-		projectApps = apps
+		return editCallback(c, cb, fmt.Sprintf("No applications found in <b>%s</b>.", project.Name), &td.EditMessageTextOpts{ReplyMarkup: makeBackButton("list_projects:projects")})
 	}
 
 	prefix := fmt.Sprintf("proj:%s:", projectUUID)
@@ -164,7 +163,21 @@ func projectSelectHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 		makeCallbackButton("All Applications", "list_projects:"),
 	})
 
-	return editCallback(c, cb, fmt.Sprintf("<b>Applications in %s:</b>", projectName), &td.EditMessageTextOpts{ReplyMarkup: kb})
+	return editCallback(c, cb, fmt.Sprintf("<b>Applications in %s:</b>", project.Name), &td.EditMessageTextOpts{ReplyMarkup: kb})
+}
+
+func applicationsInProject(apps []coolify.Application, projectUUID string, environments []coolify.Environment) []coolify.Application {
+	environmentIDs := make(map[int64]bool, len(environments))
+	for _, environment := range environments {
+		environmentIDs[environment.ID] = true
+	}
+	var matched []coolify.Application
+	for _, app := range apps {
+		if app.ProjectUUID == projectUUID && projectUUID != "" || app.EnvironmentID != 0 && environmentIDs[app.EnvironmentID] {
+			matched = append(matched, app)
+		}
+	}
+	return matched
 }
 
 func projectMenuHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
@@ -234,12 +247,10 @@ func envCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 
 	envs, err := config.Coolify.GetApplicationEnvsByUUID(uuid)
 	kb := makeBackButton("project_menu:" + uuid)
-
 	if err != nil {
 		_ = editCallback(c, cb, fmt.Sprintf("Failed to fetch environment variables: %v", err), &td.EditMessageTextOpts{ReplyMarkup: kb})
 		return nil
 	}
-
 	if len(envs) == 0 {
 		_ = editCallback(c, cb, fmt.Sprintf("No environment variables found for <b>%s</b>.", app.Name), &td.EditMessageTextOpts{ReplyMarkup: kb})
 		return nil
@@ -254,7 +265,6 @@ func envCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 		}
 		sb.WriteString(fmt.Sprintf("<code>%s</code> = <code>%s</code>\n", env.Key, val))
 	}
-
 	return editCallback(c, cb, sb.String(), &td.EditMessageTextOpts{ReplyMarkup: kb})
 }
 

@@ -78,45 +78,6 @@ func appsHandler(c *td.Client, msg *td.Message) error {
 	return err
 }
 
-func envCmdHandler(c *td.Client, msg *td.Message) error {
-	args := strings.Fields(msg.Text())
-	if len(args) < 2 {
-		return promptAppSelection(c, msg, "env:", "<b>Select an application to view ENV:</b>", "Usage: /env <app_name_or_uuid>")
-	}
-
-	target := args[1]
-	app, err := findApplication(target)
-	if err != nil {
-		_, err = msg.ReplyText(c, err.Error(), sendOpts(msg, nil))
-		return err
-	}
-
-	envs, err := config.Coolify.GetApplicationEnvsByUUID(app.UUID)
-	if err != nil {
-		_, err = msg.ReplyText(c, fmt.Sprintf("Failed to fetch environment variables for %s: %v", app.Name, err), sendOpts(msg, nil))
-		return err
-	}
-
-	if len(envs) == 0 {
-		_, err = msg.ReplyText(c, fmt.Sprintf("No environment variables found for <b>%s</b>.", app.Name), sendOpts(msg, nil))
-		return err
-	}
-
-	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("<b>Environment Variables for %s</b>\n\n", app.Name))
-	for _, env := range envs {
-		val := env.Value
-		if val == "" {
-			val = env.RealValue
-		}
-		sb.WriteString(fmt.Sprintf("<code>%s</code> = <code>%s</code>\n", env.Key, val))
-	}
-
-	kb := makeBackButton("project_menu:" + app.UUID)
-	_, err = msg.ReplyText(c, sb.String(), sendOpts(msg, kb))
-	return err
-}
-
 func logsCmdHandler(c *td.Client, msg *td.Message) error {
 	args := strings.Fields(msg.Text())
 	if len(args) < 2 {
